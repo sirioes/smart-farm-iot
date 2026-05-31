@@ -1,8 +1,17 @@
 #pragma once
 
-// ── WiFi (Wokwi Virtual WiFi) ─────────
-#define WIFI_SSID     "Wokwi-GUEST"
-#define WIFI_PASSWORD ""
+// ── Mode: uncomment salah satu ────────
+#define WOKWI_MODE     // pakai ini untuk simulator Wokwi
+// #define PHYSICAL_MODE  // pakai ini untuk ESP32 fisik
+
+// ── WiFi ──────────────────────────────
+#ifdef WOKWI_MODE
+  #define WIFI_SSID     "Wokwi-GUEST"
+  #define WIFI_PASSWORD ""
+#else
+  #define WIFI_SSID     "Nidiooxx"
+  #define WIFI_PASSWORD "Hermanos"
+#endif
 
 // ── MQTT Broker ───────────────────────
 #define MQTT_BROKER    "broker.hivemq.com"
