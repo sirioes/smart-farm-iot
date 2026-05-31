@@ -1,8 +1,8 @@
 #pragma once
 
 // ── Mode: uncomment salah satu ────────
-#define WOKWI_MODE     // pakai ini untuk simulator Wokwi
-// #define PHYSICAL_MODE  // pakai ini untuk ESP32 fisik
+// #define WOKWI_MODE     // pakai ini untuk simulator Wokwi
+#define PHYSICAL_MODE  // pakai ini untuk ESP32 fisik
 
 // ── WiFi ──────────────────────────────
 #ifdef WOKWI_MODE
@@ -13,7 +13,7 @@
   #define WIFI_PASSWORD "Hermanos"
 #endif
 
-// ── MQTT Broker ───────────────────────
+// ── HiveMQ MQTT ───────────────────────
 #define MQTT_BROKER    "broker.hivemq.com"
 #define MQTT_PORT      1883
 #define MQTT_CLIENT_ID "esp32-smartfarm-01"
@@ -39,5 +39,11 @@
 #define RELAY_B   32
 
 // ── Threshold ─────────────────────────
-#define JARAK_MAX     20    // cm
-#define DURASI_SPRAY  5000  // ms
+#define JARAK_MAX     20
+#define DURASI_SPRAY  5000
+
+// ── ThingSpeak HTTP (hanya untuk fisik) ──
+#ifdef PHYSICAL_MODE
+  #define TS_WRITE_KEY  "53JM1HG1B3JF23TB"
+  #define TS_URL        "http://api.thingspeak.com/update"
+#endif

@@ -1,11 +1,23 @@
 #include <Arduino.h>
 #include <WiFi.h>
+#include <HTTPClient.h>
 #include <PubSubClient.h>
 #include "config.h"
 
 // ── Object WiFi & MQTT ────────────────
 WiFiClient espClient;
 PubSubClient mqtt(espClient);
+
+#ifdef PHYSICAL_MODE
+unsigned long lastSend = 0;
+const long sendInterval = 15000;
+#endif
+
+// ── State Spray per Titik ─────────────
+bool sprayActiveA = false;
+bool sprayActiveB = false;
+unsigned long sprayStartA = 0;
+unsigned long sprayStartB = 0;
 
 // ── Fungsi Baca Jarak HC-SR04 ─────────
 long bacaJarak(int trigPin, int echoPin) {
@@ -14,7 +26,6 @@ long bacaJarak(int trigPin, int echoPin) {
   digitalWrite(trigPin, HIGH);
   delayMicroseconds(10);
   digitalWrite(trigPin, LOW);
-
   long durasi = pulseIn(echoPin, HIGH, 30000);
   long jarak = durasi * 0.034 / 2;
   return jarak;
@@ -23,6 +34,7 @@ long bacaJarak(int trigPin, int echoPin) {
 // ── Fungsi Koneksi WiFi ───────────────
 void setupWiFi() {
   Serial.print("Menghubungkan ke WiFi");
+  WiFi.config(INADDR_NONE, INADDR_NONE, INADDR_NONE, IPAddress(8,8,8,8));
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   while (WiFi.status() != WL_CONNECTED) {
     delay(500);
@@ -31,10 +43,10 @@ void setupWiFi() {
   Serial.println("\nWiFi terhubung! IP: " + WiFi.localIP().toString());
 }
 
-// ── Fungsi Koneksi MQTT ───────────────
+// ── Fungsi Koneksi HiveMQ ─────────────
 void reconnectMQTT() {
   while (!mqtt.connected()) {
-    Serial.print("Menghubungkan ke MQTT...");
+    Serial.print("Menghubungkan ke HiveMQ...");
     if (mqtt.connect(MQTT_CLIENT_ID)) {
       Serial.println("terhubung!");
     } else {
@@ -46,32 +58,80 @@ void reconnectMQTT() {
   }
 }
 
-// ── Fungsi Aksi Deteksi ───────────────
-void aksiDeteksi(int buzzerPin, int relayPin, const char* topicStatus, const char* topicSprayer, const char* label) {
-  Serial.println(String("Hama terdeteksi di ") + label + "!");
-  mqtt.publish(topicStatus, "hama_terdeteksi");
+#ifdef PHYSICAL_MODE
+// ── Fungsi Kirim Data ke ThingSpeak via HTTP ──
+void kirimThingSpeak(long jarakA, bool pirA, long jarakB, bool pirB) {
+  if (WiFi.status() == WL_CONNECTED) {
+    HTTPClient http;
+    String url = String(TS_URL) +
+                 "?api_key=" + String(TS_WRITE_KEY) +
+                 "&field1=" + String(jarakA) +
+                 "&field2=" + String(pirA ? 1 : 0) +
+                 "&field3=" + String(jarakB) +
+                 "&field4=" + String(pirB ? 1 : 0) +
+                 "&field5=" + String(sprayActiveA ? 1 : 0) +
+                 "&field6=" + String(sprayActiveB ? 1 : 0);
 
-  // Buzzer & sprayer ON
-  digitalWrite(buzzerPin, HIGH);
-  digitalWrite(relayPin, LOW);
-  mqtt.publish(topicSprayer, "on");
+    http.begin(url);
+    int httpCode = http.GET();
 
-  delay(DURASI_SPRAY);
+    if (httpCode > 0) {
+      Serial.println("ThingSpeak terkirim! Response: " + String(httpCode));
+    } else {
+      Serial.println("ThingSpeak gagal: " + http.errorToString(httpCode));
+    }
+    http.end();
+  }
+}
+#endif
 
-  // Buzzer & sprayer OFF
-  digitalWrite(buzzerPin, LOW);
-  digitalWrite(relayPin, HIGH);
-  mqtt.publish(topicSprayer, "off");
-  mqtt.publish(topicStatus, "aman");
+// ── Fungsi Mulai Spray (non-blocking) ─
+void mulaiSpray(int buzzerPin, int relayPin, const char* topicStatus, const char* topicSprayer,
+                const char* label, bool &sprayActive, unsigned long &sprayStart,
+                long jarak, bool pir) {
+  if (!sprayActive) {
+    Serial.println(String("Hama terdeteksi di ") + label + "!");
+    mqtt.publish(topicStatus, "hama_terdeteksi");
 
-  Serial.println(String("Spray ") + label + " selesai.");
+    digitalWrite(buzzerPin, HIGH);
+    digitalWrite(relayPin, LOW);
+    mqtt.publish(topicSprayer, "on");
+
+    sprayActive = true;
+    sprayStart = millis();
+
+    Serial.println(String("Sprayer ") + label + " ON");
+
+#ifdef PHYSICAL_MODE
+    lastSend = millis();
+     if (strcmp(label, "Titik A") == 0) {
+      kirimThingSpeak(jarak, pir, 0, false);
+    } else {
+      kirimThingSpeak(0, false, jarak, pir);
+    }
+#endif
+  }
+}
+
+// ── Fungsi Cek & Stop Spray ───────────
+void cekStopSpray(int buzzerPin, int relayPin, const char* topicStatus, const char* topicSprayer,
+                  const char* label, bool &sprayActive, unsigned long &sprayStart) {
+  if (sprayActive && millis() - sprayStart >= DURASI_SPRAY) {
+    digitalWrite(buzzerPin, LOW);
+    digitalWrite(relayPin, HIGH);
+    mqtt.publish(topicSprayer, "off");
+    mqtt.publish(topicStatus, "aman");
+
+    sprayActive = false;
+
+    Serial.println(String("Sprayer ") + label + " OFF - selesai.");
+  }
 }
 
 // ── Setup ─────────────────────────────
 void setup() {
   Serial.begin(115200);
 
-  // Pin Titik A
   pinMode(TRIG_A, OUTPUT);
   pinMode(ECHO_A, INPUT);
   pinMode(PIR_A, INPUT);
@@ -79,7 +139,6 @@ void setup() {
   pinMode(RELAY_A, OUTPUT);
   digitalWrite(RELAY_A, HIGH);
 
-  // Pin Titik B
   pinMode(TRIG_B, OUTPUT);
   pinMode(ECHO_B, INPUT);
   pinMode(PIR_B, INPUT);
@@ -96,7 +155,11 @@ void loop() {
   if (!mqtt.connected()) reconnectMQTT();
   mqtt.loop();
 
-  // ── Baca Sensor Titik A ──────────────
+  cekStopSpray(BUZZER_A, RELAY_A, TOPIC_TITIK_A_STATUS, TOPIC_TITIK_A_SPRAYER,
+               "Titik A", sprayActiveA, sprayStartA);
+  cekStopSpray(BUZZER_B, RELAY_B, TOPIC_TITIK_B_STATUS, TOPIC_TITIK_B_SPRAYER,
+               "Titik B", sprayActiveB, sprayStartB);
+
   long jarakA = bacaJarak(TRIG_A, ECHO_A);
   bool pirA   = digitalRead(PIR_A);
 
@@ -106,10 +169,10 @@ void loop() {
   Serial.println(pirA ? "AKTIF" : "tidak aktif");
 
   if (pirA && jarakA > 0 && jarakA <= JARAK_MAX) {
-    aksiDeteksi(BUZZER_A, RELAY_A, TOPIC_TITIK_A_STATUS, TOPIC_TITIK_A_SPRAYER, "Titik A");
+    mulaiSpray(BUZZER_A, RELAY_A, TOPIC_TITIK_A_STATUS, TOPIC_TITIK_A_SPRAYER,
+               "Titik A", sprayActiveA, sprayStartA, jarakA, pirA);
   }
 
-  // ── Baca Sensor Titik B ──────────────
   long jarakB = bacaJarak(TRIG_B, ECHO_B);
   bool pirB   = digitalRead(PIR_B);
 
@@ -119,8 +182,17 @@ void loop() {
   Serial.println(pirB ? "AKTIF" : "tidak aktif");
 
   if (pirB && jarakB > 0 && jarakB <= JARAK_MAX) {
-    aksiDeteksi(BUZZER_B, RELAY_B, TOPIC_TITIK_B_STATUS, TOPIC_TITIK_B_SPRAYER, "Titik B");
+    mulaiSpray(BUZZER_B, RELAY_B, TOPIC_TITIK_B_STATUS, TOPIC_TITIK_B_SPRAYER,
+               "Titik B", sprayActiveB, sprayStartB, jarakB, pirB);
   }
+
+#ifdef PHYSICAL_MODE
+  unsigned long now = millis();
+  if (now - lastSend >= sendInterval) {
+    lastSend = now;
+    kirimThingSpeak(jarakA, pirA, jarakB, pirB);
+  }
+#endif
 
   delay(300);
 }
