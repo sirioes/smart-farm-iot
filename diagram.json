@@ -3,45 +3,55 @@
   "author": "Smart Farm IoT",
   "editor": "wokwi",
   "parts": [
-    { "type": "board-esp32-devkit-v1", "id": "esp32", "top": 0, "left": 0, "attrs": {} },
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 200, "left": 300, "attrs": {} },
 
-    { "type": "wokwi-hc-sr04", "id": "hcsr04A", "top": -180, "left": -200, "attrs": { "label": "HC-SR04 Titik A" } },
-    { "type": "wokwi-pir-motion-sensor", "id": "pirA", "top": -180, "left": 50, "attrs": { "label": "PIR Titik A" } },
-    { "type": "wokwi-buzzer", "id": "buzzerA", "top": -180, "left": 250, "attrs": { "label": "Buzzer Titik A" } },
-    { "type": "wokwi-relay-module", "id": "relayA", "top": -180, "left": 400, "attrs": { "label": "Relay Titik A" } },
+    { "type": "wokwi-hc-sr04", "id": "hcsr04A", "top": 20, "left": -150, "attrs": { "label": "HC-SR04 Titik A" } },
+    { "type": "wokwi-pir-motion-sensor", "id": "pirA", "top": 20, "left": 150, "attrs": { "label": "PIR Titik A" } },
+    { "type": "wokwi-buzzer", "id": "buzzerA", "top": 20, "left": 400, "attrs": { "label": "Buzzer Titik A" } },
+    { "type": "wokwi-relay-module", "id": "relayA", "top": 20, "left": 620, "attrs": { "label": "Relay Titik A" } },
 
-    { "type": "wokwi-hc-sr04", "id": "hcsr04B", "top": 220, "left": -200, "attrs": { "label": "HC-SR04 Titik B" } },
-    { "type": "wokwi-pir-motion-sensor", "id": "pirB", "top": 220, "left": 50, "attrs": { "label": "PIR Titik B" } },
-    { "type": "wokwi-buzzer", "id": "buzzerB", "top": 220, "left": 250, "attrs": { "label": "Buzzer Titik B" } },
-    { "type": "wokwi-relay-module", "id": "relayB", "top": 220, "left": 400, "attrs": { "label": "Relay Titik B" } }
+    { "type": "wokwi-hc-sr04", "id": "hcsr04B", "top": 480, "left": -150, "attrs": { "label": "HC-SR04 Titik B" } },
+    { "type": "wokwi-pir-motion-sensor", "id": "pirB", "top": 480, "left": 150, "attrs": { "label": "PIR Titik B" } },
+    { "type": "wokwi-buzzer", "id": "buzzerB", "top": 480, "left": 400, "attrs": { "label": "Buzzer Titik B" } },
+    { "type": "wokwi-relay-module", "id": "relayB", "top": 480, "left": 620, "attrs": { "label": "Relay Titik B" } }
   ],
   "connections": [
-    ["esp32:D5",  "hcsr04A:TRIG", "green", []],
-    ["esp32:D18", "hcsr04A:ECHO", "yellow", []],
-    ["esp32:D19", "pirA:OUT",     "orange", []],
-    ["esp32:D21", "buzzerA:1",    "red", []],
-    ["esp32:D22", "relayA:IN",    "purple", []],
+    ["esp:TX", "$serialMonitor:RX", "", []],
+    ["esp:RX", "$serialMonitor:TX", "", []],
 
-    ["esp32:D23", "hcsr04B:TRIG", "green", []],
-    ["esp32:D25", "hcsr04B:ECHO", "yellow", []],
-    ["esp32:D26", "pirB:OUT",     "orange", []],
-    ["esp32:D27", "buzzerB:1",    "red", []],
-    ["esp32:D32", "relayB:IN",    "purple", []],
+    ["esp:5",  "hcsr04A:TRIG", "green",  []],
+    ["esp:18", "hcsr04A:ECHO", "yellow", []],
+    ["esp:19", "pirA:OUT",     "orange", []],
+    ["esp:21", "buzzerA:1",    "blue",   []],
+    ["esp:22", "relayA:IN",    "purple", []],
 
-    ["esp32:3V3", "hcsr04A:VCC",  "red", []],
-    ["esp32:GND", "hcsr04A:GND",  "black", []],
-    ["esp32:3V3", "pirA:VCC",     "red", []],
-    ["esp32:GND", "pirA:GND",     "black", []],
-    ["esp32:GND", "buzzerA:2",    "black", []],
-    ["esp32:5V",  "relayA:VCC",   "red", []],
-    ["esp32:GND", "relayA:GND",   "black", []],
+    ["esp:23", "hcsr04B:TRIG", "green",  []],
+    ["esp:25", "hcsr04B:ECHO", "yellow", []],
+    ["esp:26", "pirB:OUT",     "orange", []],
+    ["esp:27", "buzzerB:1",    "blue",   []],
+    ["esp:32", "relayB:IN",    "purple", []],
 
-    ["esp32:3V3", "hcsr04B:VCC",  "red", []],
-    ["esp32:GND", "hcsr04B:GND",  "black", []],
-    ["esp32:3V3", "pirB:VCC",     "red", []],
-    ["esp32:GND", "pirB:GND",     "black", []],
-    ["esp32:GND", "buzzerB:2",    "black", []],
-    ["esp32:5V",  "relayB:VCC",   "red", []],
-    ["esp32:GND", "relayB:GND",   "black", []]
-  ]
+    ["esp:3V3", "hcsr04A:VCC", "red",   []],
+    ["esp:GND", "hcsr04A:GND", "black", []],
+
+    ["esp:3V3", "pirA:VCC",    "red",   []],
+    ["esp:GND", "pirA:GND",    "black", []],
+
+    ["esp:GND", "buzzerA:2",   "black", []],
+
+    ["esp:5V",  "relayA:VCC",  "red",   []],
+    ["esp:GND", "relayA:GND",  "black", []],
+
+    ["esp:3V3", "hcsr04B:VCC", "red",   []],
+    ["esp:GND", "hcsr04B:GND", "black", []],
+
+    ["esp:3V3", "pirB:VCC",    "red",   []],
+    ["esp:GND", "pirB:GND",    "black", []],
+
+    ["esp:GND", "buzzerB:2",   "black", []],
+
+    ["esp:5V",  "relayB:VCC",  "red",   []],
+    ["esp:GND", "relayB:GND",  "black", []]
+  ],
+  "dependencies": {}
 }
